@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hunt Map">
+<meta name="theme-color" content="#16231a">
+<title>Hunt Map</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" crossorigin="anonymous">
+<style>
+:root{--bg:#16231a;--panel:#1f3024;--panel2:#2b4231;--fg:#f1f3ee;--mut:#a9b8aa;--acc:#e8a33d;--bar:72px;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;overscroll-behavior:none;overflow:hidden;-webkit-user-select:none;user-select:none}
+#map{position:absolute;top:0;left:0;right:0;bottom:0;-webkit-touch-callout:none}
+.maplibregl-ctrl-top-right{top:var(--sat)}
+.maplibregl-ctrl-bottom-left{bottom:calc(var(--bar) + var(--sab))}
+.maplibregl-ctrl-bottom-right{bottom:calc(var(--bar) + var(--sab))}
+.chip{position:absolute;left:10px;top:calc(var(--sat) + 10px);background:rgba(22,35,26,.92);color:var(--fg);border:1px solid #3b5642;border-radius:999px;padding:9px 14px;font-size:15px;font-weight:600;z-index:5}
+.rec{top:calc(var(--sat) + 58px);background:rgba(120,30,30,.95);border-color:#b34;pointer-events:none}
+#fabs{position:absolute;right:10px;bottom:calc(var(--bar) + var(--sab) + 44px);display:flex;flex-direction:column;gap:10px;z-index:5}
+.fab{width:52px;height:52px;border-radius:50%;border:1px solid #3b5642;background:rgba(31,48,36,.95);color:var(--fg);font-size:18px;font-weight:700}
+.fab.on{background:var(--acc);color:#1b1405;border-color:var(--acc)}
+.fab.has{border-color:#4aa3ff}
+#bar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:10px;padding:10px 12px calc(10px + var(--sab));background:rgba(22,35,26,.97);border-top:1px solid #2f4535;z-index:6}
+.btn{border:0;border-radius:12px;padding:14px 16px;font-size:16px;font-weight:700;background:var(--panel2);color:var(--fg);min-height:52px}
+.btn.primary{background:var(--acc);color:#1b1405}
+.btn.danger,.sm.danger{background:#7a2b2b}
+.btn.rec-on{background:#b32d2d}
+.btn.wide{width:100%;margin-top:12px}
+.btn[disabled]{opacity:.45}
+.grow1{flex:1}.grow2{flex:2}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--bar) + var(--sab) + 16px);background:rgba(0,0,0,.88);color:#fff;padding:11px 16px;border-radius:12px;font-size:15px;max-width:88%;text-align:center;z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+#backdrop{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);display:none;z-index:20}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:84%;overflow:auto;background:var(--panel);border-radius:18px 18px 0 0;padding:8px 16px calc(18px + var(--sab));z-index:21;transform:translateY(105%);transition:transform .22s;-webkit-user-select:text;user-select:text}
+#sheet.open{transform:none}
+.grab{width:42px;height:5px;border-radius:3px;background:#4b6652;margin:4px auto 12px}
+h2{margin:0 0 4px;font-size:21px}
+.sub{color:var(--mut);font-size:14px}
+.hint{background:#2b3a22;border-radius:10px;padding:10px;margin:10px 0;font-size:14px;color:#d5e3c3}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.tbtn{background:var(--panel2);border:2px solid transparent;border-radius:12px;padding:10px 4px;color:var(--fg);font-size:13px;text-align:center}
+.tbtn .e{display:block;font-size:27px;margin-bottom:2px}
+.tbtn.on{border-color:var(--acc);background:#46562c}
+input[type=text],input:not([type]),textarea{width:100%;background:#12201a;color:var(--fg);border:1px solid #3b5642;border-radius:10px;padding:12px;font-size:16px;font-family:inherit;margin-top:6px}
+.row{display:flex;gap:8px;margin-top:12px}.row .btn{flex:1}
+.seg{display:flex;gap:6px;margin:12px 0}
+.seg button{flex:1;padding:12px 6px;border-radius:10px;border:2px solid transparent;background:var(--panel2);color:var(--fg);font-size:15px;font-weight:600}
+.seg button.on{border-color:var(--acc)}
+.sw{display:flex;justify-content:space-between;align-items:center;padding:13px 2px;border-bottom:1px solid #2f4535}
+.sw input{width:24px;height:24px}
+.menu{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.mrow{display:flex;justify-content:space-between;align-items:center;text-align:left;background:var(--panel2);color:var(--fg);border:0;border-radius:12px;padding:15px;font-size:16px}
+.item{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid #2f4535;flex-wrap:wrap}
+.item .grow{flex:1;min-width:150px}
+.sm{border:0;border-radius:8px;padding:9px 11px;font-size:14px;font-weight:600;background:var(--panel2);color:var(--fg)}
+.wxbig{display:flex;align-items:center;gap:14px;margin:10px 0}
+.wxbig .t{font-size:46px;font-weight:700}
+.kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #2f4535;gap:12px}
+.kv span:first-child{color:var(--mut)}.kv span:last-child{text-align:right}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
+td,th{padding:7px 4px;border-bottom:1px solid #2f4535;text-align:left}th{color:var(--mut);font-weight:600}
+.pin{width:34px;height:34px;border-radius:50%;background:#fff;border:3px solid var(--acc);display:flex;align-items:center;justify-content:center;font-size:19px;box-shadow:0 2px 6px rgba(0,0,0,.55);cursor:pointer}
+.me{width:20px;height:20px;border-radius:50%;background:#2f8cff;border:3px solid #fff;box-shadow:0 0 0 3px rgba(47,140,255,.35),0 2px 6px rgba(0,0,0,.5)}
+.about p{margin:8px 0;font-size:15px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<button id="wx-chip" class="chip">Weather…</button>
+<div id="rec" class="chip rec" hidden>● REC</div>
+<div id="fabs">
+  <button id="btn-3d" class="fab" aria-label="Toggle 3D">3D</button>
+  <button id="btn-layers" class="fab" aria-label="Map layers">🗺️</button>
+  <button id="btn-locate" class="fab" aria-label="My location">◎</button>
+</div>
+<div id="bar">
+  <button id="btn-mark" class="btn primary grow2">📍 Mark</button>
+  <button id="btn-track" class="btn grow1">● Track</button>
+  <button id="btn-menu" class="btn grow1" aria-label="Menu">☰</button>
+</div>
+<div id="toast"></div>
+<div id="backdrop"></div>
+<div id="sheet"></div>
+<input type="file" id="file-boundary" accept=".geojson,.json,application/geo+json,application/json" hidden>
+<input type="file" id="file-restore" accept=".json,application/json" hidden>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" crossorigin="anonymous"></script>
+<script>
+(function(){
+'use strict';
+
+/* ---------- small helpers ---------- */
+var $ = function(s, r){ return (r || document).querySelector(s); };
+var $$ = function(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+var uid = function(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); };
+var LS = {
+  get: function(k, d){ try { var v = localStorage.getItem('huntmap.' + k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set: function(k, v){ try { localStorage.setItem('huntmap.' + k, JSON.stringify(v)); return true; } catch(e){ return false; } },
+  del: function(k){ try { localStorage.removeItem('huntmap.' + k); } catch(e){} }
+};
+var toastTimer = null;
+function toast(msg, ms){
+  var t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove('show'); }, ms || 2600);
+}
+function hav(lat1, lng1, lat2, lng2){
+  var R = 6371000, r = Math.PI / 180;
+  var dLat = (lat2 - lat1) * r, dLng = (lng2 - lng1) * r;
+  var a = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(lat1*r)*Math.cos(lat2*r)*Math.sin(dLng/2)*Math.sin(dLng/2);
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+function fmtDist(m){ return (m / 1609.344).toFixed(2) + ' mi'; }
+function fmtDur(ms){
+  var s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  var pad = function(n){ return (n < 10 ? '0' : '') + n; };
+  return h > 0 ? h + ':' + pad(m) + ':' + pad(x) : m + ':' + pad(x);
+}
+function fmtDateTime(ts){ return new Date(ts).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}); }
+function fmtISOTime(s){
+  if (!s) return '—';
+  var h = parseInt(s.slice(11, 13), 10), m = s.slice(14, 16), ap = h >= 12 ? 'PM' : 'AM';
+  h = h % 12; if (h === 0) h = 12;
+  return h + ':' + m + ' ' + ap;
+}
+var EMPTY = {type:'FeatureCollection', features:[]};
+
+/* ---------- marker types ---------- */
+var TYPES = [
+  {id:'trail',   emoji:'🐾', label:'Game trail'},
+  {id:'scrape',  emoji:'🦌', label:'Buck scrape'},
+  {id:'rub',     emoji:'🌳', label:'Buck rub'},
+  {id:'wallow',  emoji:'🐗', label:'Pig wallow'},
+  {id:'bed',     emoji:'🛏️', label:'Bedding'},
+  {id:'stand',   emoji:'🪜', label:'Stand / blind'},
+  {id:'cam',     emoji:'📷', label:'Trail cam'},
+  {id:'feed',    emoji:'🌽', label:'Feeder / plot'},
+  {id:'water',   emoji:'💧', label:'Water'},
+  {id:'sight',   emoji:'👀', label:'Sighting'},
+  {id:'harvest', emoji:'🏆', label:'Harvest'},
+  {id:'access',  emoji:'🚙', label:'Parking / access'},
+  {id:'other',   emoji:'📍', label:'Other'}
+];
+function typeOf(id){ for (var i = 0; i < TYPES.length; i++) if (TYPES[i].id === id) return TYPES[i]; return TYPES[TYPES.length - 1]; }
+
+/* ---------- saved data ---------- */
+var START = {lng:-80.503, lat:33.799, zoom:12};
+var settings = Object.assign({base:'sat', hill:true, boundary:true, markers:true, tracks:true}, LS.get('settings', {}));
+var markers = LS.get('markers', []);
+var tracks = LS.get('tracks', []);
+function persistMarkers(){ if (!LS.set('markers', markers)) toast('Could not save (phone storage full?). Back up your data.'); }
+function persistTracks(){ if (!LS.set('tracks', tracks)) toast('Could not save (phone storage full?). Back up your data.'); }
+function persistSettings(){ LS.set('settings', settings); }
+
+/* recover a hunt that was interrupted (app closed / phone died) */
+(function recover(){
+  var act = LS.get('active', null);
+  if (act && act.pts && act.pts.length > 1) {
+    act.name = (act.name || 'Hunt') + ' (recovered)';
+    act.end = act.pts[act.pts.length - 1][2];
+    tracks.push(act); persistTracks();
+    setTimeout(function(){ toast('Recovered a hunt that was cut off. Find it in Menu → My hunts.', 5000); }, 800);
+  }
+  LS.del('active');
+})();
+
+/* ---------- map ---------- */
+var tileSrc = function(url, max, attr){ return {type:'raster', tiles:[url], tileSize:256, maxzoom:max, attribution:attr}; };
+var demSrc = function(){ return {type:'raster-dem', tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize:256, maxzoom:15, encoding:'terrarium', attribution:'Terrain: Mapzen / AWS Terrain Tiles'}; };
+var style = {
+  version: 8,
+  sources: {
+    sat:    tileSrc('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 19, 'Imagery © Esri, Maxar, Earthstar Geographics'),
+    topo:   tileSrc('https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}', 16, 'USGS The National Map'),
+    hybrid: tileSrc('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryTopo/MapServer/tile/{z}/{y}/{x}', 16, 'USGS The National Map'),
+    dem: demSrc(),
+    demhs: demSrc()
+  },
+  layers: [
+    {id:'bg', type:'background', paint:{'background-color':'#16231a'}},
+    {id:'sat', type:'raster', source:'sat'},
+    {id:'topo', type:'raster', source:'topo', layout:{visibility:'none'}},
+    {id:'hybrid', type:'raster', source:'hybrid', layout:{visibility:'none'}},
+    {id:'hillshade', type:'hillshade', source:'demhs', paint:{'hillshade-exaggeration':0.3, 'hillshade-shadow-color':'#000000', 'hillshade-highlight-color':'#ffffff'}}
+  ]
+};
+var map = new maplibregl.Map({container:'map', style:style, center:[START.lng, START.lat], zoom:START.zoom, maxPitch:75, attributionControl:false});
+map.addControl(new maplibregl.AttributionControl({compact:true}), 'bottom-right');
+map.addControl(new maplibregl.NavigationControl({showZoom:false, visualizePitch:true}), 'top-right');
+map.addControl(new maplibregl.ScaleControl({unit:'imperial'}), 'bottom-left');
+
+var mapReady = false, pendingBoundary = null;
+function setVis(id, on){ if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); }
+function applySettings(){
+  if (!mapReady) return;
+  ['sat', 'topo', 'hybrid'].forEach(function(b){ setVis(b, settings.base === b); });
+  setVis('hillshade', settings.hill);
+  setVis('boundary-fill', settings.boundary); setVis('boundary-line', settings.boundary);
+  setVis('tracks-line', settings.tracks);
+  markerEls.forEach(function(mk){ mk.getElement().style.display = settings.markers ? '' : 'none'; });
+}
+
+function lineFC(coords){
+  return coords.length > 1 ? {type:'FeatureCollection', features:[{type:'Feature', properties:{}, geometry:{type:'LineString', coordinates:coords}}]} : EMPTY;
+}
+function refreshTracks(){
+  var src = map.getSource('tracks'); if (!src) return;
+  src.setData({type:'FeatureCollection', features: tracks.filter(function(t){ return t.pts && t.pts.length > 1; }).map(function(t){
+    return {type:'Feature', properties:{id:t.id, name:t.name}, geometry:{type:'LineString', coordinates:t.pts.map(function(p){ return [p[0], p[1]]; })}};
+  })});
+}
+function updateLive(){
+  var src = map.getSource('live'); if (!src) return;
+  src.setData(lineFC(trk ? trk.pts.map(function(p){ return [p[0], p[1]]; }) : []));
+}
+
+map.on('load', function(){
+  var bcol = ['case', ['==', ['get', 'kind'], 'restricted'], '#ff4d4d', '#ffd54a'];
+  map.addSource('boundary', {type:'geojson', data:EMPTY});
+  map.addSource('tracks', {type:'geojson', data:EMPTY});
+  map.addSource('live', {type:'geojson', data:EMPTY});
+  map.addSource('acc', {type:'geojson', data:EMPTY});
+  map.addLayer({id:'boundary-fill', type:'fill', source:'boundary', paint:{'fill-color':bcol, 'fill-opacity':0.1}});
+  map.addLayer({id:'boundary-line', type:'line', source:'boundary', paint:{'line-color':bcol, 'line-width':2.5}});
+  map.addLayer({id:'tracks-line', type:'line', source:'tracks', layout:{'line-join':'round', 'line-cap':'round'}, paint:{'line-color':'#4fc3f7', 'line-width':3, 'line-opacity':0.9}});
+  map.addLayer({id:'live-line', type:'line', source:'live', layout:{'line-join':'round', 'line-cap':'round'}, paint:{'line-color':'#ff7043', 'line-width':4.5}});
+  map.addLayer({id:'acc-fill', type:'fill', source:'acc', paint:{'fill-color':'#4aa3ff', 'fill-opacity':0.15}});
+  mapReady = true;
+  applySettings(); refreshTracks();
+  if (pendingBoundary) { setBoundary(pendingBoundary.geo, pendingBoundary.fit); pendingBoundary = null; }
+  startWatch(false);
+  loadWx(false);
+});
+
+/* tap a boundary to see its name */
+map.on('click', function(e){
+  if (!mapReady || !map.getLayer('boundary-fill')) return;
+  var fs = map.queryRenderedFeatures(e.point, {layers:['boundary-fill']});
+  if (fs.length) {
+    var p = fs[0].properties || {};
+    toast(p.NAME || p.Name || p.name || p.WMA_NAME || p.PROPNAME || p.PROPERTY || 'Boundary area');
+  }
+});
+
+/* ---------- 2D / 3D ---------- */
+var is3D = false;
+function set3D(on){
+  is3D = on;
+  var b = $('#btn-3d'); b.textContent = on ? '2D' : '3D'; b.classList.toggle('on', on);
+  if (on) {
+    map.setTerrain({source:'dem', exaggeration:1.5});
+    map.easeTo({pitch:62, duration:700});
+  } else {
+    map.easeTo({pitch:0, bearing:0, duration:600});
+    setTimeout(function(){ if (!is3D) map.setTerrain(null); }, 700);
+  }
+}
+$('#btn-3d').onclick = function(){ set3D(!is3D); };
+
+/* ---------- sheets ---------- */
+var sheet = $('#sheet'), backdrop = $('#backdrop');
+function openSheet(html, mount){
+  sheet.innerHTML = '<div class="grab"></div>' + html;
+  sheet.scrollTop = 0;
+  backdrop.style.display = 'block';
+  requestAnimationFrame(function(){ sheet.classList.add('open'); });
+  if (mount) mount(sheet);
+}
+function closeSheet(){ sheet.classList.remove('open'); backdrop.style.display = 'none'; }
+backdrop.addEventListener('click', closeSheet);
+
+/* ---------- location ---------- */
+var watchId = null, me = null, follow = false, meMarker = null;
+function circlePoly(lng, lat, r){
+  var pts = [], n = 48, dLat = r / 111320, dLng = r / (111320 * Math.cos(lat * Math.PI / 180));
+  for (var i = 0; i <= n; i++) { var a = i / n * 2 * Math.PI; pts.push([lng + dLng * Math.cos(a), lat + dLat * Math.sin(a)]); }
+  return {type:'Feature', properties:{}, geometry:{type:'Polygon', coordinates:[pts]}};
+}
+function startWatch(high){
+  if (!('geolocation' in navigator)) { toast('This device does not offer GPS to the browser.'); return; }
+  if (watchId != null) navigator.geolocation.clearWatch(watchId);
+  watchId = navigator.geolocation.watchPosition(onPos, onPosErr, {enableHighAccuracy:high, maximumAge:1000, timeout:30000});
+}
+var lastErrToast = 0;
+function onPosErr(err){
+  if (Date.now() - lastErrToast < 15000) return;
+  lastErrToast = Date.now();
+  if (err && err.code === 1) toast('Location is blocked. Allow it in iPhone Settings → Privacy & Security → Location Services.', 6000);
+  else toast('Searching for GPS… try somewhere with a clear view of the sky.');
+}
+function onPos(pos){
+  var c = pos.coords;
+  me = {lng:c.longitude, lat:c.latitude, acc:c.accuracy, alt:c.altitude, ts:pos.timestamp};
+  if (!meMarker) {
+    var el = document.createElement('div'); el.className = 'me';
+    meMarker = new maplibregl.Marker({element:el}).setLngLat([me.lng, me.lat]).addTo(map);
+    $('#btn-locate').classList.add('has');
+    loadWx(false);
+  } else meMarker.setLngLat([me.lng, me.lat]);
+  var src = map.getSource('acc'); if (src) src.setData(circlePoly(me.lng, me.lat, Math.max(me.acc, 3)));
+  if (follow) map.easeTo({center:[me.lng, me.lat], duration:500});
+  if (tracking) addTrackPoint(me);
+}
+$('#btn-locate').onclick = function(){
+  if (watchId == null) startWatch(tracking);
+  if (me) {
+    follow = true; $('#btn-locate').classList.add('on');
+    map.easeTo({center:[me.lng, me.lat], zoom:Math.max(map.getZoom(), 15.5), duration:600});
+  } else toast('Finding you… needs a clear view of the sky.');
+};
+map.on('dragstart', function(){ follow = false; $('#btn-locate').classList.remove('on'); });
+
+/* ---------- markers ---------- */
+var markerEls = new Map();
+function renderMarker(m){
+  var t = typeOf(m.type);
+  var el = document.createElement('div'); el.className = 'pin'; el.textContent = t.emoji; el.title = t.label;
+  el.addEventListener('click', function(ev){ ev.stopPropagation(); openMarker(m.id); });
+  var mk = new maplibregl.Marker({element:el}).setLngLat([m.lng, m.lat]).addTo(map);
+  if (!settings.markers) el.style.display = 'none';
+  markerEls.set(m.id, mk);
+}
+markers.forEach(renderMarker);
+
+function openMarkSheet(at){
+  var loc = at;
+  if (!loc) {
+    if (me && me.acc <= 150) loc = {lng:me.lng, lat:me.lat, src:'gps', acc:me.acc};
+    else { var c = map.getCenter(); loc = {lng:c.lng, lat:c.lat, src:'center'}; }
+  }
+  var chosen = null;
+  var where = loc.src === 'gps' ? '📍 At your location (±' + Math.round(loc.acc * 3.281) + ' ft)'
+            : loc.src === 'press' ? '📍 At the spot you pressed'
+            : '📍 At the center of the map (no GPS fix yet)';
+  var hint = loc.src === 'center' ? '<div class="hint">Tip: press and hold anywhere on the map to drop a marker on that exact spot.</div>' : '';
+  var grid = TYPES.map(function(t){ return '<button class="tbtn" data-id="' + t.id + '"><span class="e">' + t.emoji + '</span>' + t.label + '</button>'; }).join('');
+  openSheet('<h2>Drop a marker</h2><div class="sub">' + where + '</div>' + hint +
+    '<div class="grid">' + grid + '</div>' +
+    '<input id="mnote-new" placeholder="Note (optional)" maxlength="300" autocomplete="off">' +
+    '<button class="btn primary wide" id="msave-new" disabled>Save marker</button>', function(s){
+    var save = $('#msave-new', s);
+    $$('.tbtn', s).forEach(function(b){
+      b.onclick = function(){ chosen = b.dataset.id; $$('.tbtn', s).forEach(function(x){ x.classList.toggle('on', x === b); }); save.disabled = false; };
+    });
+    save.onclick = function(){
+      if (!chosen) return;
+      var m = {id:uid(), type:chosen, lng:+loc.lng.toFixed(6), lat:+loc.lat.toFixed(6), note:$('#mnote-new', s).value.trim(), ts:Date.now()};
+      markers.push(m); persistMarkers(); renderMarker(m); closeSheet(); toast(typeOf(chosen).label + ' saved');
+    };
+  });
+}
+$('#btn-mark').onclick = function(){ openMarkSheet(null); };
+
+function openMarker(id){
+  var m = null; for (var i = 0; i < markers.length; i++) if (markers[i].id === id) m = markers[i];
+  if (!m) return;
+  var t = typeOf(m.type);
+  openSheet('<h2>' + t.emoji + ' ' + t.label + '</h2><div class="sub">' + fmtDateTime(m.ts) + ' · ' + m.lat.toFixed(5) + ', ' + m.lng.toFixed(5) + '</div>' +
+    '<textarea id="mnote" rows="3" placeholder="Notes…">' + esc(m.note || '') + '</textarea>' +
+    '<div class="row"><button class="btn danger" id="mdel">Delete</button><button class="btn primary" id="msave">Save note</button></div>', function(s){
+    $('#msave', s).onclick = function(){ m.note = $('#mnote', s).value.trim(); persistMarkers(); closeSheet(); toast('Saved'); };
+    $('#mdel', s).onclick = function(){
+      if (!confirm('Delete this marker?')) return;
+      markers = markers.filter(function(x){ return x.id !== id; }); persistMarkers();
+      var mk = markerEls.get(id); if (mk) { mk.remove(); markerEls.delete(id); }
+      closeSheet(); toast('Deleted');
+    };
+  });
+}
+
+/* long-press on the map to drop a marker on that spot */
+var lpTimer = null, lpPt = null;
+map.on('touchstart', function(e){
+  clearTimeout(lpTimer); lpTimer = null;
+  if (e.points && e.points.length > 1) return;
+  lpPt = e.point;
+  lpTimer = setTimeout(function(){
+    lpTimer = null;
+    if (navigator.vibrate) navigator.vibrate(20);
+    openMarkSheet({lng:e.lngLat.lng, lat:e.lngLat.lat, src:'press'});
+  }, 650);
+});
+map.on('touchmove', function(e){ if (lpTimer && lpPt && e.point.dist(lpPt) > 10) { clearTimeout(lpTimer); lpTimer = null; } });
+['touchend', 'touchcancel', 'dragstart', 'zoomstart', 'rotatestart', 'pitchstart'].forEach(function(ev){ map.on(ev, function(){ clearTimeout(lpTimer); lpTimer = null; }); });
+map.on('contextmenu', function(e){ openMarkSheet({lng:e.lngLat.lng, lat:e.lngLat.lat, src:'press'}); });
+
+/* ---------- tracking ---------- */
+var tracking = false, trk = null, wake = null, recTimer = null, persistCount = 0;
+function trkName(ts){ return 'Hunt ' + new Date(ts).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}); }
+function persistActive(){ if (trk) LS.set('active', trk); }
+function addTrackPoint(f){
+  if (!trk || f.acc > 40) return;
+  var last = trk.pts[trk.pts.length - 1];
+  if (last) {
+    var d = hav(last[1], last[0], f.lat, f.lng);
+    if (d < 6) return;
+    trk.dist += d;
+  }
+  trk.pts.push([+f.lng.toFixed(6), +f.lat.toFixed(6), f.ts]);
+  updateLive();
+  persistCount++; if (persistCount % 5 === 0) persistActive();
+}
+function updateRec(){ if (trk) $('#rec').textContent = '● REC  ' + fmtDist(trk.dist) + ' · ' + fmtDur(Date.now() - trk.start); }
+function requestWake(){
+  try { if ('wakeLock' in navigator) navigator.wakeLock.request('screen').then(function(w){ wake = w; w.addEventListener('release', function(){ wake = null; }); }).catch(function(){}); } catch(e){}
+}
+function releaseWake(){ try { if (wake) wake.release(); } catch(e){} wake = null; }
+document.addEventListener('visibilitychange', function(){
+  if (document.visibilityState === 'visible' && tracking && !wake) requestWake();
+  if (document.visibilityState === 'hidden') persistActive();
+});
+window.addEventListener('pagehide', persistActive);
+
+function startTrack(){
+  trk = {id:uid(), name:trkName(Date.now()), start:Date.now(), end:null, dist:0, pts:[]};
+  tracking = true; persistCount = 0;
+  startWatch(true); requestWake();
+  if (me) addTrackPoint(me);
+  persistActive(); updateLive();
+  $('#rec').hidden = false; updateRec(); recTimer = setInterval(updateRec, 1000);
+  var b = $('#btn-track'); b.textContent = '■ Stop'; b.classList.add('rec-on');
+  toast('Recording. Keep the app open and the screen on.', 3500);
+}
+function stopTrack(){
+  if (!confirm('Stop and save this hunt?')) return;
+  tracking = false; clearInterval(recTimer); releaseWake(); startWatch(false);
+  $('#rec').hidden = true;
+  var b = $('#btn-track'); b.textContent = '● Track'; b.classList.remove('rec-on');
+  if (trk && trk.pts.length > 1) {
+    trk.end = Date.now(); tracks.push(trk); persistTracks(); refreshTracks();
+    toast('Saved: ' + fmtDist(trk.dist) + ' in ' + fmtDur(trk.end - trk.start));
+  } else toast('Track was too short to save.');
+  trk = null; LS.del('active'); updateLive();
+}
+$('#btn-track').onclick = function(){ if (tracking) stopTrack(); else startTrack(); };
+
+/* ---------- boundaries ---------- */
+function coordsOf(g, out){
+  if (!g) return;
+  if (g.type === 'FeatureCollection') (g.features || []).forEach(function(f){ coordsOf(f, out); });
+  else if (g.type === 'Feature') coordsOf(g.geometry, out);
+  else if (g.type === 'GeometryCollection') (g.geometries || []).forEach(function(x){ coordsOf(x, out); });
+  else if (g.coordinates) out.push(g.coordinates);
+}
+function bboxOf(g){
+  var arr = [], b = [180, 90, -180, -90]; coordsOf(g, arr);
+  (function w(c){
+    if (typeof c[0] === 'number') { b[0] = Math.min(b[0], c[0]); b[1] = Math.min(b[1], c[1]); b[2] = Math.max(b[2], c[0]); b[3] = Math.max(b[3], c[1]); }
+    else c.forEach(w);
+  })(arr);
+  return b[0] > b[2] ? null : b;
+}
+function setBoundary(geo, fit){
+  if (!mapReady) { pendingBoundary = {geo:geo, fit:fit}; return true; }
+  var b = bboxOf(geo);
+  if (!b) { toast('That file has no map shapes in it.'); return false; }
+  if (b[0] < -180 || b[2] > 180 || b[1] < -90 || b[3] > 90) { toast('Those coordinates are not latitude/longitude. Download it as GeoJSON (WGS84).', 6000); return false; }
+  map.getSource('boundary').setData(geo);
+  if (fit) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], {padding:40, duration:900});
+  return true;
+}
+fetch('boundaries.geojson').then(function(r){ return r.ok ? r.json() : null; }).then(function(g){ if (g) setBoundary(g, false); }).catch(function(){});
+
+$('#file-boundary').onchange = function(ev){
+  var f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function(){
+    try { var geo = JSON.parse(rd.result); if (setBoundary(geo, true)) { toast('Boundary loaded. To keep it, add the file to your site as boundaries.geojson.', 6000); closeSheet(); } }
+    catch(e){ toast('Could not read that file. It needs to be GeoJSON.'); }
+  };
+  rd.readAsText(f);
+};
+
+/* ---------- backup / restore / files ---------- */
+function saveFile(name, text, type){
+  var blob = new Blob([text], {type:type});
+  var done = function(){
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  };
+  try {
+    var file = new File([blob], name, {type:type});
+    if (navigator.canShare && navigator.canShare({files:[file]})) { navigator.share({files:[file], title:name}).catch(function(e){ if (!e || e.name !== 'AbortError') done(); }); return; }
+  } catch(e){}
+  done();
+}
+function backup(){
+  var d = new Date(), stamp = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  saveFile('huntmap-backup-' + stamp + '.json', JSON.stringify({app:'huntmap', v:1, exported:d.toISOString(), markers:markers, tracks:tracks}), 'application/json');
+}
+$('#file-restore').onchange = function(ev){
+  var f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function(){
+    try {
+      var d = JSON.parse(rd.result);
+      if (!d || d.app !== 'huntmap') throw new Error('bad');
+      var haveM = {}, haveT = {}, addM = 0, addT = 0;
+      markers.forEach(function(m){ haveM[m.id] = 1; }); tracks.forEach(function(t){ haveT[t.id] = 1; });
+      (d.markers || []).forEach(function(m){ if (!haveM[m.id]) { markers.push(m); renderMarker(m); addM++; } });
+      (d.tracks || []).forEach(function(t){ if (!haveT[t.id]) { tracks.push(t); addT++; } });
+      persistMarkers(); persistTracks(); refreshTracks(); closeSheet();
+      toast('Restored ' + addM + ' markers and ' + addT + ' hunts');
+    } catch(e){ toast('That is not a Hunt Map backup file.'); }
+  };
+  rd.readAsText(f);
+};
+function toGPX(t){
+  var pts = t.pts.map(function(p){ return '<trkpt lat="' + p[1] + '" lon="' + p[0] + '"><time>' + new Date(p[2]).toISOString() + '</time></trkpt>'; }).join('');
+  return '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Hunt Map" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>' + esc(t.name) + '</name><trkseg>' + pts + '</trkseg></trk></gpx>';
+}
+
+/* ---------- menu, hunts, markers list ---------- */
+function openMenu(){
+  openSheet('<h2>Menu</h2><div class="menu">' +
+    '<button class="mrow" data-a="hunts">🥾 My hunts <span class="sub">' + tracks.length + '</span></button>' +
+    '<button class="mrow" data-a="markers">📌 My markers <span class="sub">' + markers.length + '</span></button>' +
+    '<button class="mrow" data-a="boundary">🗺️ Load boundary file (.geojson)</button>' +
+    '<button class="mrow" data-a="backup">💾 Back up my data</button>' +
+    '<button class="mrow" data-a="restore">♻️ Restore from backup</button>' +
+    '<button class="mrow" data-a="about">ℹ️ About &amp; safety notes</button></div>', function(s){
+    $$('.mrow', s).forEach(function(b){
+      b.onclick = function(){
+        var a = b.dataset.a;
+        if (a === 'hunts') openHunts();
+        else if (a === 'markers') openMarkerList();
+        else if (a === 'boundary') $('#file-boundary').click();
+        else if (a === 'backup') backup();
+        else if (a === 'restore') $('#file-restore').click();
+        else if (a === 'about') openAbout();
+      };
+    });
+  });
+}
+$('#btn-menu').onclick = openMenu;
+
+function openHunts(){
+  var list = tracks.slice().sort(function(a, b){ return b.start - a.start; });
+  var rows = list.length ? list.map(function(t){
+    return '<div class="item" data-id="' + t.id + '"><div class="grow"><b>' + esc(t.name) + '</b><div class="sub">' + fmtDateTime(t.start) + ' · ' + fmtDist(t.dist || 0) + ' · ' + fmtDur((t.end || t.start) - t.start) + '</div></div>' +
+      '<button class="sm" data-act="show">Show</button><button class="sm" data-act="gpx">GPX</button><button class="sm" data-act="ren">Rename</button><button class="sm danger" data-act="del">✕</button></div>';
+  }).join('') : '<p class="sub">No hunts recorded yet. Tap Track when you head out.</p>';
+  openSheet('<h2>My hunts</h2><div id="hl">' + rows + '</div><button class="btn wide" id="back">‹ Back</button>', function(s){
+    $('#back', s).onclick = openMenu;
+    $('#hl', s).addEventListener('click', function(ev){
+      var btn = ev.target.closest('button[data-act]'); if (!btn) return;
+      var id = btn.closest('.item').dataset.id, t = null;
+      tracks.forEach(function(x){ if (x.id === id) t = x; });
+      if (!t) return;
+      var act = btn.dataset.act;
+      if (act === 'show') {
+        var b = bboxOf({type:'LineString', coordinates:t.pts.map(function(p){ return [p[0], p[1]]; })});
+        if (b) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], {padding:60, duration:800});
+        settings.tracks = true; persistSettings(); applySettings(); closeSheet();
+      } else if (act === 'gpx') saveFile(t.name.replace(/[^A-Za-z0-9 _-]/g, '') + '.gpx', toGPX(t), 'application/gpx+xml');
+      else if (act === 'ren') { var n = prompt('Name this hunt', t.name); if (n && n.trim()) { t.name = n.trim().slice(0, 80); persistTracks(); refreshTracks(); openHunts(); } }
+      else if (act === 'del') { if (confirm('Delete "' + t.name + '"?')) { tracks = tracks.filter(function(x){ return x.id !== id; }); persistTracks(); refreshTracks(); openHunts(); } }
+    });
+  });
+}
+
+function openMarkerList(){
+  var list = markers.slice().sort(function(a, b){ return b.ts - a.ts; });
+  var rows = list.length ? list.map(function(m){
+    var t = typeOf(m.type);
+    return '<div class="item" data-id="' + m.id + '"><div class="grow"><b>' + t.emoji + ' ' + t.label + '</b><div class="sub">' + fmtDateTime(m.ts) + (m.note ? ' · ' + esc(m.note.slice(0, 60)) : '') + '</div></div><button class="sm" data-act="go">Go to</button></div>';
+  }).join('') : '<p class="sub">No markers yet. Tap Mark, or press and hold on the map.</p>';
+  openSheet('<h2>My markers</h2><div id="ml">' + rows + '</div><button class="btn wide" id="back">‹ Back</button>', function(s){
+    $('#back', s).onclick = openMenu;
+    $('#ml', s).addEventListener('click', function(ev){
+      var btn = ev.target.closest('button[data-act]'); if (!btn) return;
+      var id = btn.closest('.item').dataset.id, m = null;
+      markers.forEach(function(x){ if (x.id === id) m = x; });
+      if (!m) return;
+      closeSheet(); map.flyTo({center:[m.lng, m.lat], zoom:Math.max(map.getZoom(), 16), duration:900}); settings.markers = true; persistSettings(); applySettings();
+      setTimeout(function(){ openMarker(id); }, 1000);
+    });
+  });
+}
+
+function openAbout(){
+  openSheet('<h2>About &amp; safety</h2><div class="about">' +
+    '<p><b>Boundaries are for reference only.</b> WMA and property lines on this map are not legal boundaries and may be wrong or out of date. Confirm with signs on the ground, landowner permission, and current SCDNR regulations before you hunt.</p>' +
+    '<p>This app does not know season dates, permits, or rules. Check them yourself.</p>' +
+    '<p><b>Your data stays on this phone.</b> Markers and hunts are saved in the app. If you delete the app or clear Safari data they can be lost, so use Menu → Back up my data now and then.</p>' +
+    '<p><b>Tracking:</b> keep the app open with the screen on. iPhones pause web apps when the screen locks, which can leave gaps in your track.</p>' +
+    '<p><b>Install on iPhone:</b> open the site in Safari, tap the Share button, then Add to Home Screen.</p>' +
+    '<p><b>Press and hold</b> anywhere on the map to drop a marker on that exact spot.</p></div>' +
+    '<button class="btn wide" id="back">‹ Back</button>', function(s){ $('#back', s).onclick = openMenu; });
+}
+
+/* ---------- layers ---------- */
+function sw(key, label){ return '<label class="sw"><span>' + label + '</span><input type="checkbox" data-k="' + key + '"' + (settings[key] ? ' checked' : '') + '></label>'; }
+function openLayers(){
+  var base = [['sat', 'Satellite'], ['hybrid', 'Hybrid'], ['topo', 'Topo']].map(function(x){ return '<button data-b="' + x[0] + '" class="' + (settings.base === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('');
+  openSheet('<h2>Map layers</h2><div class="seg" id="seg">' + base + '</div>' +
+    sw('hill', 'Hillshade (terrain shading)') + sw('boundary', 'WMA / boundary lines') + sw('markers', 'My markers') + sw('tracks', 'Past hunts (tracks)'), function(s){
+    $$('#seg button', s).forEach(function(b){
+      b.onclick = function(){ settings.base = b.dataset.b; persistSettings(); applySettings(); $$('#seg button', s).forEach(function(x){ x.classList.toggle('on', x === b); }); };
+    });
+    $$('input[data-k]', s).forEach(function(i){
+      i.onchange = function(){ settings[i.dataset.k] = i.checked; persistSettings(); applySettings(); };
+    });
+  });
+}
+$('#btn-layers').onclick = openLayers;
+
+/* ---------- weather (Open-Meteo, free, no key) ---------- */
+var WX_TTL = 15 * 60 * 1000;
+var wx = LS.get('wx', null);
+var DIRS = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+function compass(deg){ return DIRS[Math.round(deg / 22.5) % 16]; }
+function wmo(c){
+  if (c === 0) return ['☀️', 'Clear']; if (c === 1) return ['🌤️', 'Mostly clear']; if (c === 2) return ['⛅', 'Partly cloudy']; if (c === 3) return ['☁️', 'Overcast'];
+  if (c === 45 || c === 48) return ['🌫️', 'Fog']; if (c >= 51 && c <= 57) return ['🌦️', 'Drizzle']; if (c >= 61 && c <= 67) return ['🌧️', 'Rain'];
+  if (c >= 71 && c <= 77) return ['🌨️', 'Snow']; if (c >= 80 && c <= 82) return ['🌦️', 'Showers']; if (c === 85 || c === 86) return ['🌨️', 'Snow showers'];
+  if (c >= 95) return ['⛈️', 'Thunderstorms']; return ['🌡️', 'Weather'];
+}
+function moon(d){
+  var syn = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14), days = (d - ref) / 86400000;
+  var f = (((days % syn) + syn) % syn) / syn;
+  var names = ['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'];
+  var emo = ['🌑','🌒','🌓','🌔','🌕','🌖','🌗','🌘'];
+  var i = Math.floor(f * 8 + 0.5) % 8;
+  return {emoji:emo[i], name:names[i], illum:Math.round((1 - Math.cos(2 * Math.PI * f)) / 2 * 100)};
+}
+function wxCoords(){ if (me) return {lat:me.lat, lng:me.lng}; var c = map.getCenter(); return {lat:c.lat, lng:c.lng}; }
+function loadWx(force){
+  var c = wxCoords();
+  if (!force && wx && Date.now() - wx.t < WX_TTL && Math.abs(wx.lat - c.lat) < 0.2 && Math.abs(wx.lng - c.lng) < 0.2) { renderWxChip(); return Promise.resolve(wx); }
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + c.lat.toFixed(4) + '&longitude=' + c.lng.toFixed(4) +
+    '&current=temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure,weather_code,precipitation' +
+    '&hourly=temperature_2m,wind_speed_10m,wind_direction_10m,surface_pressure,precipitation_probability' +
+    '&daily=sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&past_hours=6&forecast_hours=14';
+  return fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }).then(function(data){
+    wx = {t:Date.now(), lat:c.lat, lng:c.lng, data:data}; LS.set('wx', wx); renderWxChip(); return wx;
+  }).catch(function(){ renderWxChip(); return wx; });
+}
+function wxSummary(w){
+  var d = w.data, cur = d.current, h = d.hourly;
+  var ch = cur.time.slice(0, 13), i = -1;
+  for (var k = 0; k < h.time.length; k++) if (h.time[k].slice(0, 13) === ch) { i = k; break; }
+  if (i < 0) i = 0;
+  var trend = (i >= 3 && h.surface_pressure[i - 3] != null) ? cur.surface_pressure - h.surface_pressure[i - 3] : null;
+  return {cur:cur, h:h, i:i, trend:trend, daily:d.daily};
+}
+function renderWxChip(){
+  var chip = $('#wx-chip');
+  if (!wx || !wx.data || !wx.data.current) { chip.textContent = 'Weather'; return; }
+  var s = wxSummary(wx), c = s.cur;
+  chip.textContent = wmo(c.weather_code)[0] + ' ' + Math.round(c.temperature_2m) + '° · ' + compass(c.wind_direction_10m) + ' ' + Math.round(c.wind_speed_10m) + ' mph';
+}
+function openWeather(){
+  var render = function(){
+    if (!wx || !wx.data) { openSheet('<h2>Weather</h2><p class="sub">No weather yet. Connect to the internet and try again.</p><button class="btn wide" id="wref">Retry</button>', function(s){ $('#wref', s).onclick = function(){ loadWx(true).then(render); }; }); return; }
+    var s = wxSummary(wx), c = s.cur, w = wmo(c.weather_code), mo = moon(Date.now());
+    var stale = Date.now() - wx.t > WX_TTL;
+    var trendTxt = s.trend == null ? '' : (s.trend > 1 ? 'rising' : s.trend < -1 ? 'falling' : 'steady');
+    var inHg = (c.surface_pressure * 0.02953).toFixed(2);
+    var rows = '';
+    for (var k = s.i + 1; k < Math.min(s.h.time.length, s.i + 13); k++) {
+      rows += '<tr><td>' + fmtISOTime(s.h.time[k]) + '</td><td>' + Math.round(s.h.temperature_2m[k]) + '°</td><td><span style="display:inline-block;transform:rotate(' + ((s.h.wind_direction_10m[k] + 180) % 360) + 'deg)">↑</span> ' + compass(s.h.wind_direction_10m[k]) + ' ' + Math.round(s.h.wind_speed_10m[k]) + '</td><td>' + (s.h.precipitation_probability[k] == null ? '—' : s.h.precipitation_probability[k] + '%') + '</td></tr>';
+    }
+    openSheet('<h2>Weather</h2><div class="sub">' + (stale ? 'Saved ' : 'Updated ') + new Date(wx.t).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) + (stale ? ' (offline copy)' : '') + '</div>' +
+      '<div class="wxbig"><div class="t">' + Math.round(c.temperature_2m) + '°</div><div>' + w[0] + ' ' + w[1] + '<div class="sub">Feels like ' + Math.round(c.apparent_temperature) + '°</div></div></div>' +
+      '<div class="kv"><span>Wind</span><span><span style="display:inline-block;transform:rotate(' + ((c.wind_direction_10m + 180) % 360) + 'deg)">↑</span> from ' + compass(c.wind_direction_10m) + ' (' + Math.round(c.wind_direction_10m) + '°) at ' + Math.round(c.wind_speed_10m) + ' mph' + (c.wind_gusts_10m ? ', gusts ' + Math.round(c.wind_gusts_10m) : '') + '</span></div>' +
+      '<div class="kv"><span>Pressure</span><span>' + inHg + ' inHg' + (trendTxt ? ', ' + trendTxt : '') + '</span></div>' +
+      '<div class="kv"><span>Sunrise / sunset</span><span>' + fmtISOTime(s.daily.sunrise[0]) + ' / ' + fmtISOTime(s.daily.sunset[0]) + '</span></div>' +
+      '<div class="kv"><span>Moon</span><span>' + mo.emoji + ' ' + mo.name + ' (' + mo.illum + '%)</span></div>' +
+      '<table><tr><th>Next hours</th><th>Temp</th><th>Wind (mph)</th><th>Rain</th></tr>' + rows + '</table>' +
+      '<div class="sub" style="margin-top:8px">Wind arrows point the way the wind is blowing toward.</div>' +
+      '<button class="btn wide" id="wref">Refresh</button>', function(sh){
+      $('#wref', sh).onclick = function(){ toast('Refreshing…'); loadWx(true).then(render); };
+    });
+  };
+  if (!wx || Date.now() - wx.t > WX_TTL) loadWx(false).then(render); else render();
+}
+$('#wx-chip').onclick = openWeather;
+setInterval(function(){ if (document.visibilityState === 'visible') loadWx(false); }, 10 * 60 * 1000);
+
+/* ---------- first-run notice + service worker ---------- */
+if (!LS.get('ack', false)) {
+  setTimeout(function(){
+    openSheet('<h2>Before you start</h2><div class="about"><p><b>Boundaries on this map are for reference only.</b> They are not legal property lines and can be wrong or out of date. Always confirm with signs on the ground, landowner permission, and current SCDNR rules.</p><p>Your markers and hunts are stored on this phone. Use Menu → Back up my data now and then.</p></div><button class="btn primary wide" id="ack">I understand</button>', function(s){
+      $('#ack', s).onclick = function(){ LS.set('ack', true); closeSheet(); };
+    });
+  }, 600);
+}
+if ('serviceWorker' in navigator) window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+})();
+</script>
+</body>
+</html>
