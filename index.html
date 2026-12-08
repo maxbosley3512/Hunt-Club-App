@@ -223,13 +223,16 @@ function updateLive(){
 }
 
 map.on('load', function(){
-  var bcol = ['case', ['==', ['get', 'kind'], 'restricted'], '#ff4d4d', '#ffd54a'];
+  var isNoHunt = ['==', ['get', 'kind'], 'restricted'];
+  var bFill = ['case', isNoHunt, '#ff4d4d', '#3ddc6a'];
+  var bFillOp = ['case', isNoHunt, 0.22, 0.18];
+  var bLineW = ['case', isNoHunt, 2, 1.4];
   map.addSource('boundary', {type:'geojson', data:EMPTY});
   map.addSource('tracks', {type:'geojson', data:EMPTY});
   map.addSource('live', {type:'geojson', data:EMPTY});
   map.addSource('acc', {type:'geojson', data:EMPTY});
-  map.addLayer({id:'boundary-fill', type:'fill', source:'boundary', paint:{'fill-color':bcol, 'fill-opacity':0.1}});
-  map.addLayer({id:'boundary-line', type:'line', source:'boundary', paint:{'line-color':bcol, 'line-width':2.5}});
+  map.addLayer({id:'boundary-fill', type:'fill', source:'boundary', paint:{'fill-color':bFill, 'fill-opacity':bFillOp}});
+  map.addLayer({id:'boundary-line', type:'line', source:'boundary', paint:{'line-color':bFill, 'line-width':bLineW, 'line-opacity':0.9}});
   map.addLayer({id:'tracks-line', type:'line', source:'tracks', layout:{'line-join':'round', 'line-cap':'round'}, paint:{'line-color':'#4fc3f7', 'line-width':3, 'line-opacity':0.9}});
   map.addLayer({id:'live-line', type:'line', source:'live', layout:{'line-join':'round', 'line-cap':'round'}, paint:{'line-color':'#ff7043', 'line-width':4.5}});
   map.addLayer({id:'acc-fill', type:'fill', source:'acc', paint:{'fill-color':'#4aa3ff', 'fill-opacity':0.15}});
@@ -246,7 +249,12 @@ map.on('click', function(e){
   var fs = map.queryRenderedFeatures(e.point, {layers:['boundary-fill']});
   if (fs.length) {
     var p = fs[0].properties || {};
-    toast(p.NAME || p.Name || p.name || p.WMA_NAME || p.PROPNAME || p.PROPERTY || 'Boundary area');
+    var nm = p.name || p.NAME || p.Name || p.WMA_NAME || p.PROPNAME || p.PROPERTY || 'Boundary area';
+    var bits = [nm];
+    if (p.hunting && p.hunting !== 'null') bits.push('Hunting: ' + p.hunting);
+    if (p.access && p.access !== 'null') bits.push('Access: ' + p.access);
+    if (p.acres) bits.push(Number(p.acres).toLocaleString() + ' ac');
+    toast(bits.join(' · '), 5000);
   }
 });
 
@@ -589,7 +597,8 @@ function openMarkerList(){
 
 function openAbout(){
   openSheet('<h2>About &amp; safety</h2><div class="about">' +
-    '<p><b>Boundaries are for reference only.</b> WMA and property lines on this map are not legal boundaries and may be wrong or out of date. Confirm with signs on the ground, landowner permission, and current SCDNR regulations before you hunt.</p>' +
+    '<p><b>Boundaries are for reference only.</b> The green and red areas on this map come from SCDNR public land data. They are not legal boundaries and may be wrong or out of date. <b>Land with no tint is not in the SCDNR public land data. It may be private or other public land, so never assume you can hunt it.</b> Confirm with signs on the ground, landowner permission, and current SCDNR regulations before you hunt.</p>' +
+    '<p>Green is public land. Red is public land where SCDNR lists hunting as not allowed or access as closed. Tap an area to see its name and rules.</p>' +
     '<p>This app does not know season dates, permits, or rules. Check them yourself.</p>' +
     '<p><b>Your data stays on this phone.</b> Markers and hunts are saved in the app. If you delete the app or clear Safari data they can be lost, so use Menu → Back up my data now and then.</p>' +
     '<p><b>Tracking:</b> keep the app open with the screen on. iPhones pause web apps when the screen locks, which can leave gaps in your track.</p>' +
@@ -603,7 +612,7 @@ function sw(key, label){ return '<label class="sw"><span>' + label + '</span><in
 function openLayers(){
   var base = [['sat', 'Satellite'], ['hybrid', 'Hybrid'], ['topo', 'Topo']].map(function(x){ return '<button data-b="' + x[0] + '" class="' + (settings.base === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('');
   openSheet('<h2>Map layers</h2><div class="seg" id="seg">' + base + '</div>' +
-    sw('hill', 'Hillshade (terrain shading)') + sw('boundary', 'WMA / boundary lines') + sw('markers', 'My markers') + sw('tracks', 'Past hunts (tracks)'), function(s){
+    sw('hill', 'Hillshade (terrain shading)') + sw('boundary', 'Public land (green = SCDNR land, red = no hunting)') + sw('markers', 'My markers') + sw('tracks', 'Past hunts (tracks)'), function(s){
     $$('#seg button', s).forEach(function(b){
       b.onclick = function(){ settings.base = b.dataset.b; persistSettings(); applySettings(); $$('#seg button', s).forEach(function(x){ x.classList.toggle('on', x === b); }); };
     });
